@@ -8,6 +8,7 @@
 #include <utils/flags.hpp>
 #include <utils/io.hpp>
 #include <utils/properties.hpp>
+#include <utils/hook.hpp>
 
 namespace
 {
@@ -30,6 +31,8 @@ namespace
 			try
 			{
 				component_loader::post_unpack();
+				utils::hook::detour::apply_queued();
+				utils::hook::detour::disable_queue();
 			}
 			catch (const std::exception& e)
 			{
@@ -201,6 +204,8 @@ int main()
 	srand(uint32_t(time(nullptr)));
 	remove_crash_file();
 
+	utils::hook::detour::enable_queue();
+
 	{
 		auto premature_shutdown = true;
 		const auto _ = gsl::finally([&premature_shutdown]()
@@ -213,10 +218,7 @@ int main()
 
 		try
 		{
-			if (!component_loader::post_start())
-			{
-				return 0;
-			}
+			component_loader::post_start();
 
 			auto mode = detect_mode_from_arguments();
 			if (mode == launcher::mode::none)
@@ -239,10 +241,8 @@ int main()
 
 			verify_version();
 
-			if (!component_loader::post_load())
-			{
-				return 0;
-			}
+			component_loader::post_load();
+			utils::hook::detour::apply_queued();
 
 			premature_shutdown = false;
 		}
